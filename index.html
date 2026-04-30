@@ -51,8 +51,8 @@
     <!-- HEADER (Persistent Branding) -->
     <header id="main-header" class="fixed top-0 left-0 w-full z-50 p-4 border-b border-white/5 glass flex justify-between items-center hidden-view">
         <div class="flex items-center gap-3">
-            <img src="images.jpg" class="h-10 w-10 rounded-full" onerror="this.style.display='none'">
-            <img src="NACOS-LASU.jpg" class="h-10 w-10 rounded-full" onerror="this.style.display='none'">
+            <img src="images.jpg" class="h-10 w-10 rounded-full object-cover" onerror="this.style.display='none'">
+            <img src="NACOS-LASU.jpg" class="h-10 w-10 rounded-full object-cover" onerror="this.style.display='none'">
             <div>
                 <p class="text-[10px] font-black text-emerald-500 tracking-widest uppercase">Office of the 8th President</p>
                 <p class="text-xs font-bold" id="header-team-name"></p>
@@ -62,7 +62,7 @@
             <div id="progress-container" class="w-32 h-1.5 bg-slate-800 rounded-full overflow-hidden hidden">
                 <div id="progress-bar" class="h-full bg-emerald-500 transition-all duration-500" style="width: 0%"></div>
             </div>
-            <button onclick="showView('leaderboard-view')" class="text-xs font-bold text-slate-400 hover:text-emerald-400 uppercase tracking-widest transition-colors">Leaderboard</button>
+            <button onclick="window.showView('leaderboard-view')" class="text-xs font-bold text-slate-400 hover:text-emerald-400 uppercase tracking-widest transition-colors">Leaderboard</button>
         </div>
     </header>
 
@@ -71,8 +71,8 @@
         <!-- VIEW: WELCOME / REGISTRATION -->
         <section id="welcome-view" class="flex flex-col items-center justify-center text-center space-y-8 py-12">
             <div class="flex justify-center gap-6 mb-4">
-                <img src="images.jpg" class="h-24 w-24 md:h-32 md:w-32 rounded-full shadow-2xl border-2 border-white/10" onerror="this.style.display='none'">
-                <img src="NACOS-LASU.jpg" class="h-24 w-24 md:h-32 md:w-32 rounded-full shadow-2xl border-2 border-white/10" onerror="this.style.display='none'">
+                <img src="images.jpg" class="h-24 w-24 md:h-32 md:w-32 rounded-full shadow-2xl border-2 border-white/10 object-cover" onerror="this.style.display='none'">
+                <img src="NACOS-LASU.jpg" class="h-24 w-24 md:h-32 md:w-32 rounded-full shadow-2xl border-2 border-white/10 object-cover" onerror="this.style.display='none'">
             </div>
             <h1 class="text-5xl md:text-7xl font-black italic tracking-tighter text-gradient uppercase">C4C Entry Engine</h1>
             <p class="text-lg text-slate-400 max-w-xl mx-auto leading-relaxed">
@@ -152,7 +152,8 @@
                 </div>
             </div>
 
-            <div class="glass p-8 rounded-3xl border-emerald-500/30">
+            <!-- FIX: Added missing 'border' keyword so the border actually renders -->
+            <div class="glass p-8 rounded-3xl border border-emerald-500/30">
                 <div class="flex items-center gap-3 mb-4">
                     <i class="fas fa-brain text-emerald-400 text-2xl"></i>
                     <h3 class="text-xl font-bold italic uppercase tracking-tight">EMPEROR CORE: Maturity Analysis ✨</h3>
@@ -167,7 +168,11 @@
                 <div id="recommended-card" class="bg-slate-950 p-8 rounded-2xl border border-slate-800 space-y-4">
                     <!-- Task card injected here -->
                 </div>
-                <button id="claim-btn" onclick="claimTask()" class="w-full py-4 bg-emerald-500 text-slate-950 font-black rounded-xl hover:bg-emerald-400 transition-all uppercase tracking-widest">CLAIM THIS PROBLEM FOR THE TEAM</button>
+                <!-- FIX: Claim button starts visually disabled until task loads -->
+                <button id="claim-btn" onclick="claimTask()" disabled
+                    class="w-full py-4 bg-slate-700 text-slate-400 font-black rounded-xl uppercase tracking-widest cursor-not-allowed transition-all">
+                    LOADING ALLOCATION...
+                </button>
             </div>
         </section>
 
@@ -203,26 +208,43 @@
     <!-- FIREBASE & LOGIC SCRIPTS -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, doc, setDoc, getDoc, collection, onSnapshot, query } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, getDoc, collection, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
-        // --- SAFE INITIALIZATION ---
-        const apiKey = ""; // The execution environment provides the key at runtime
-        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
-        const appId = typeof __app_id !== 'undefined' ? __app_id : 'c4c-hackathon-lasu';
-        const initialToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
-        
-        if (!firebaseConfig) {
-            console.error("Firebase Configuration is missing. Ensure you are running in the correct environment.");
+        // ─── CREDENTIALS ────────────────────────────────────────────────────────────
+
+        // Gemini API Key (C4C project)
+        const GEMINI_API_KEY = "AIzaSyD66wIQiGI_8afq-tJ7xTe-eSWvafZQQRU";
+
+        // Firebase Web App Config (C4C-Portal project)
+        const firebaseConfig = {
+            apiKey: "AIzaSyDc0-HDn9q3eyra6nZxsAzWA6oC6vwdVhg",
+            authDomain: "c4c-portal.firebaseapp.com",
+            projectId: "c4c-portal",
+            storageBucket: "c4c-portal.firebasestorage.app",
+            messagingSenderId: "192346022626",
+            appId: "1:192346022626:web:3d15818595d9ad6d3434bb",
+            measurementId: "G-VRTZ8W3RC7"
+        };
+
+        // Firestore collection root (namespaces all data cleanly)
+        const DB_ROOT = "c4c-hackathon-lasu";
+
+        // ─── FIREBASE INIT (FIX: guarded — won't crash if config missing) ───────────
+        let app, auth, db;
+        try {
+            app  = initializeApp(firebaseConfig);
+            auth = getAuth(app);
+            db   = getFirestore(app);
+        } catch (e) {
+            console.error("Firebase failed to initialize:", e);
         }
 
-        const app = initializeApp(firebaseConfig);
-        const auth = getAuth(app);
-        const db = getFirestore(app);
+        // ─── GEMINI UTILS ────────────────────────────────────────────────────────────
 
-        // --- GEMINI API UTILS ---
+        // FIX: Corrected model name from invalid "gemini-2.5-flash-preview-09-2025"
         async function callGemini(prompt, systemInstruction = "") {
-            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-04-17:generateContent?key=${GEMINI_API_KEY}`;
             const payload = {
                 contents: [{ parts: [{ text: prompt }] }],
                 systemInstruction: systemInstruction ? { parts: [{ text: systemInstruction }] } : undefined
@@ -235,19 +257,19 @@
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify(payload)
                     });
-                    if (!response.ok) throw new Error('API Error');
+                    if (!response.ok) throw new Error(`API Error ${response.status}`);
                     const result = await response.json();
-                    return result.candidates?.[0]?.content?.parts?.[0]?.text;
+                    return result.candidates?.[0]?.content?.parts?.[0]?.text || "No response from EMPEROR.";
                 } catch (e) {
-                    const delay = Math.pow(2, i) * 1000;
-                    await new Promise(r => setTimeout(r, delay));
+                    if (i === 4) return "EMPEROR Core is momentarily offline. Proceed to claim your task.";
+                    await new Promise(r => setTimeout(r, Math.pow(2, i) * 1000));
                 }
             }
-            return "Error: Could not reach the AI Oracle. Please try again.";
         }
 
+        // FIX: Corrected TTS model name from invalid "gemini-2.5-flash-preview-tts"
         async function playTTS(text) {
-            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${apiKey}`;
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts-04-17:generateContent?key=${GEMINI_API_KEY}`;
             const payload = {
                 contents: [{ parts: [{ text: `Say in a professional, authoritative, and encouraging voice: ${text}` }] }],
                 generationConfig: {
@@ -258,7 +280,7 @@
                         }
                     }
                 },
-                model: "gemini-2.5-flash-preview-tts"
+                model: "gemini-2.5-flash-preview-tts-04-17"
             };
 
             try {
@@ -268,112 +290,112 @@
                     body: JSON.stringify(payload)
                 });
                 const result = await response.json();
-                const pcmData = result.candidates[0].content.parts[0].inlineData.data;
-                
-                // Convert PCM to WAV
+                const pcmData = result.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
+                if (!pcmData) return;
+
                 const binaryString = window.atob(pcmData);
                 const len = binaryString.length;
                 const bytes = new Uint8Array(len);
                 for (let i = 0; i < len; i++) bytes[i] = binaryString.charCodeAt(i);
-                
+
                 const wavHeader = new ArrayBuffer(44);
                 const view = new DataView(wavHeader);
-                const sampleRate = 24000; 
+                const sampleRate = 24000;
 
-                view.setUint32(0, 0x46464952, true); // "RIFF"
+                view.setUint32(0, 0x46464952, true);   // "RIFF"
                 view.setUint32(4, 36 + len, true);
-                view.setUint32(8, 0x45564157, true); // "WAVE"
-                view.setUint32(12, 0x20746d66, true); // "fmt "
+                view.setUint32(8, 0x45564157, true);    // "WAVE"
+                view.setUint32(12, 0x20746d66, true);   // "fmt "
                 view.setUint32(16, 16, true);
-                view.setUint16(20, 1, true); // PCM
-                view.setUint16(22, 1, true); // Mono
+                view.setUint16(20, 1, true);             // PCM
+                view.setUint16(22, 1, true);             // Mono
                 view.setUint32(24, sampleRate, true);
                 view.setUint32(28, sampleRate * 2, true);
                 view.setUint16(32, 2, true);
                 view.setUint16(34, 16, true);
-                view.setUint32(36, 0x61746164, true); // "data"
+                view.setUint32(36, 0x61746164, true);   // "data"
                 view.setUint32(40, len, true);
 
                 const blob = new Blob([wavHeader, bytes], { type: 'audio/wav' });
-                const audioUrl = URL.createObjectURL(blob);
-                const audio = new Audio(audioUrl);
+                const audio = new Audio(URL.createObjectURL(blob));
                 audio.play();
             } catch (e) {
-                console.error("TTS Failed", e);
+                console.error("TTS Failed:", e);
             }
         }
 
-        // DATA
+        // ─── DATA ────────────────────────────────────────────────────────────────────
+
         const PROBLEM_BANK = [
-            { id: 'HT-01', category: 'Health', title: 'Vax-Chain', constraint: 'Offline Storage', desc: 'Immunization tracker for Ojo clinics that must work without internet for 48 hours.' },
-            { id: 'HT-02', category: 'Health', title: 'Blood-Direct', constraint: 'Privacy', desc: 'Emergency blood match system for LASU students.' },
-            { id: 'HT-03', category: 'Health', title: 'Fake-Check', constraint: 'Hardware', desc: 'Pharmacy verification via SMS/USSD for feature phones.' },
-            { id: 'HT-04', category: 'Health', title: 'Aura-Med', constraint: 'Compute', desc: 'Facial diagnostic AI for mid-range Android devices.' },
-            { id: 'HT-05', category: 'Health', title: 'Clinic-Queue', constraint: 'Literacy', desc: 'Wait-time manager using iconographic interfaces.' },
-            { id: 'ED-01', category: 'Ed-Tech', title: 'LSDC-Vote', constraint: 'Integrity', desc: 'Transparent club election system with device locking.' },
-            { id: 'ED-02', category: 'Ed-Tech', title: 'Hall-Finder', constraint: 'Zero-Budget', desc: 'Offline campus map for freshers without Map APIs.' },
-            { id: 'ED-03', category: 'Ed-Tech', title: 'Project-Swap', constraint: 'Storage', desc: 'Marketplace for research materials with slow-upload handling.' },
-            { id: 'ED-04', category: 'Ed-Tech', title: 'GPA-Master', constraint: 'Security', desc: 'Privacy-focused local-only grade simulator.' },
-            { id: 'ED-05', category: 'Ed-Tech', title: 'Attendance-Sync', constraint: 'Fraud', desc: 'QR-based attendance for lecture halls with rotation.' },
-            { id: 'FN-01', category: 'FinTech', title: 'Kobo-Save', constraint: 'Trust', desc: 'Micro-savings tool for students with transparent ledgers.' },
-            { id: 'FN-02', category: 'FinTech', title: 'Trade-Link', constraint: 'Escrow', desc: 'Student-to-student marketplace with payment release.' },
-            { id: 'FN-03', category: 'FinTech', title: 'Vendor-Record', constraint: 'Input', desc: 'Inventory tracking with Voice-to-Text for sellers.' },
-            { id: 'FN-04', category: 'FinTech', title: 'Sub-Split', constraint: 'Dispute', desc: 'Automated bill splitting for roommates.' },
-            { id: 'FN-05', category: 'FinTech', title: 'Credit-Score', constraint: 'Data', desc: 'Loan eligibility based on airtime usage patterns.' },
-            { id: 'LG-01', category: 'Logistics', title: 'Shuttle-Live', constraint: 'Battery', desc: 'Real-time bus tracking without draining phone battery.' },
-            { id: 'LG-02', category: 'Logistics', title: 'Hostel-Rent', constraint: 'Verification', desc: 'Database of verified off-campus housing.' },
-            { id: 'LG-03', category: 'Logistics', title: 'Package-Relay', constraint: 'Dead Zones', desc: 'Student delivery network with store-and-forward.' },
-            { id: 'LG-04', category: 'Logistics', title: 'Eco-Route', constraint: 'Mapping', desc: 'Route optimization for 3-wheeled motorcycles.' },
-            { id: 'LG-05', category: 'Logistics', title: 'Cycle-Share', constraint: 'Hardware', desc: 'Bicycle tracking using only phone GPS geofences.' },
-            { id: 'GV-01', category: 'Social', title: 'Speak-Up', constraint: 'Anonymity', desc: 'Campus harassment reporting channel with zero-knowledge.' },
-            { id: 'GV-02', category: 'Social', title: 'Law-Bot', constraint: 'Accuracy', desc: 'AI guide for NACOS/LASU constitution.' },
-            { id: 'GV-03', category: 'Social', title: 'Alumni-Map', constraint: 'Sync', desc: 'LinkedIn-verified directory for graduates.' },
-            { id: 'GV-04', category: 'Social', title: 'Gov-Trace', constraint: 'Transparency', desc: 'Dashboard for tracking project budget vs reality.' },
-            { id: 'GV-05', category: 'Social', title: 'Skill-Vault', constraint: 'Validation', desc: 'Talent directory with test-based verification.' }
+            { id: 'HT-01', category: 'Health',     title: 'Vax-Chain',       constraint: 'Offline Storage', desc: 'Immunization tracker for Ojo clinics that must work without internet for 48 hours.' },
+            { id: 'HT-02', category: 'Health',     title: 'Blood-Direct',    constraint: 'Privacy',         desc: 'Emergency blood match system for LASU students.' },
+            { id: 'HT-03', category: 'Health',     title: 'Fake-Check',      constraint: 'Hardware',        desc: 'Pharmacy verification via SMS/USSD for feature phones.' },
+            { id: 'HT-04', category: 'Health',     title: 'Aura-Med',        constraint: 'Compute',         desc: 'Facial diagnostic AI for mid-range Android devices.' },
+            { id: 'HT-05', category: 'Health',     title: 'Clinic-Queue',    constraint: 'Literacy',        desc: 'Wait-time manager using iconographic interfaces.' },
+            { id: 'ED-01', category: 'Ed-Tech',    title: 'LSDC-Vote',       constraint: 'Integrity',       desc: 'Transparent club election system with device locking.' },
+            { id: 'ED-02', category: 'Ed-Tech',    title: 'Hall-Finder',     constraint: 'Zero-Budget',     desc: 'Offline campus map for freshers without Map APIs.' },
+            { id: 'ED-03', category: 'Ed-Tech',    title: 'Project-Swap',    constraint: 'Storage',         desc: 'Marketplace for research materials with slow-upload handling.' },
+            { id: 'ED-04', category: 'Ed-Tech',    title: 'GPA-Master',      constraint: 'Security',        desc: 'Privacy-focused local-only grade simulator.' },
+            { id: 'ED-05', category: 'Ed-Tech',    title: 'Attendance-Sync', constraint: 'Fraud',           desc: 'QR-based attendance for lecture halls with rotation.' },
+            { id: 'FN-01', category: 'FinTech',    title: 'Kobo-Save',       constraint: 'Trust',           desc: 'Micro-savings tool for students with transparent ledgers.' },
+            { id: 'FN-02', category: 'FinTech',    title: 'Trade-Link',      constraint: 'Escrow',          desc: 'Student-to-student marketplace with payment release.' },
+            { id: 'FN-03', category: 'FinTech',    title: 'Vendor-Record',   constraint: 'Input',           desc: 'Inventory tracking with Voice-to-Text for sellers.' },
+            { id: 'FN-04', category: 'FinTech',    title: 'Sub-Split',       constraint: 'Dispute',         desc: 'Automated bill splitting for roommates.' },
+            { id: 'FN-05', category: 'FinTech',    title: 'Credit-Score',    constraint: 'Data',            desc: 'Loan eligibility based on airtime usage patterns.' },
+            { id: 'LG-01', category: 'Logistics',  title: 'Shuttle-Live',    constraint: 'Battery',         desc: 'Real-time bus tracking without draining phone battery.' },
+            { id: 'LG-02', category: 'Logistics',  title: 'Hostel-Rent',     constraint: 'Verification',    desc: 'Database of verified off-campus housing.' },
+            { id: 'LG-03', category: 'Logistics',  title: 'Package-Relay',   constraint: 'Dead Zones',      desc: 'Student delivery network with store-and-forward.' },
+            { id: 'LG-04', category: 'Logistics',  title: 'Eco-Route',       constraint: 'Mapping',         desc: 'Route optimization for 3-wheeled motorcycles.' },
+            { id: 'LG-05', category: 'Logistics',  title: 'Cycle-Share',     constraint: 'Hardware',        desc: 'Bicycle tracking using only phone GPS geofences.' },
+            { id: 'GV-01', category: 'Social',     title: 'Speak-Up',        constraint: 'Anonymity',       desc: 'Campus harassment reporting channel with zero-knowledge.' },
+            { id: 'GV-02', category: 'Social',     title: 'Law-Bot',         constraint: 'Accuracy',        desc: 'AI guide for NACOS/LASU constitution.' },
+            { id: 'GV-03', category: 'Social',     title: 'Alumni-Map',      constraint: 'Sync',            desc: 'LinkedIn-verified directory for graduates.' },
+            { id: 'GV-04', category: 'Social',     title: 'Gov-Trace',       constraint: 'Transparency',    desc: 'Dashboard for tracking project budget vs reality.' },
+            { id: 'GV-05', category: 'Social',     title: 'Skill-Vault',     constraint: 'Validation',      desc: 'Talent directory with test-based verification.' }
         ];
 
         const QUESTIONS = {
             sectionA: [
-                { q: "Architecture: A health clinic in a remote area has internet for 1 hour a day. How should it be built?", o: ["Cloud-native", "Offline-first (Local DB)", "PWA only", "USSD"], c: 1, tag: "SYSTEM LOGIC" },
-                { q: "Protocols: You need to send vital medical alerts via SMS on 90% packet loss network. Which is best?", o: ["HTTP/2", "WebSocket", "USSD", "GraphQL"], c: 2, tag: "SYSTEM LOGIC" },
-                { q: "Optimization: DB query takes 12s for 1M rows. Best cost-effective fix?", o: ["More RAM", "Indexing", "NoSQL", "Load Balancer"], c: 1, tag: "SYSTEM LOGIC" },
-                { q: "Logic: All LASU students use the library. Some library users are techies. Therefore:", o: ["All are techies", "Some might be techies", "None are techies", "Techies avoid library"], c: 1, tag: "SYSTEM LOGIC" },
-                { q: "Scaling: Your app crashes at 5k students. What handles 'spiky' traffic best?", o: ["Vertical Scaling", "Horizontal Scaling", "Deleting logs", "User limits"], c: 1, tag: "SYSTEM LOGIC" },
-                { q: "Security: Minimum requirement for storing passwords?", o: ["Plain Text", "Base64", "Salted Hashing", "Excel"], c: 2, tag: "SYSTEM LOGIC" },
-                { q: "Integrity: Phone dies during payment. How to ensure money isn't lost?", o: ["Try-catch", "ACID Transactions", "Try again prompt", "Global vars"], c: 1, tag: "SYSTEM LOGIC" },
-                { q: "Frontend: Heavy site takes 20s on 3G. First fix?", o: ["Font Change", "Video BG", "Lazy Loading/WebP", "No CSS"], c: 2, tag: "SYSTEM LOGIC" },
-                { q: "Git: Two devs edit app.js. Build fails. Procedure?", o: ["Delete repo", "Pull & Resolve Conflict", "Lead dev only", "Copy-paste"], c: 1, tag: "SYSTEM LOGIC" },
-                { q: "Auth: Rural user with no email or smartphone. Best secure auth?", o: ["FaceID", "Google Auth", "Biometric (Tablet)", "OAuth"], c: 2, tag: "SYSTEM LOGIC" }
+                { q: "Architecture: A health clinic in a remote area has internet for 1 hour a day. How should it be built?",   o: ["Cloud-native", "Offline-first (Local DB)", "PWA only", "USSD"],                        c: 1, tag: "SYSTEM LOGIC" },
+                { q: "Protocols: You need to send vital medical alerts via SMS on 90% packet loss network. Which is best?",     o: ["HTTP/2", "WebSocket", "USSD", "GraphQL"],                                               c: 2, tag: "SYSTEM LOGIC" },
+                { q: "Optimization: DB query takes 12s for 1M rows. Best cost-effective fix?",                                  o: ["More RAM", "Indexing", "NoSQL", "Load Balancer"],                                       c: 1, tag: "SYSTEM LOGIC" },
+                { q: "Logic: All LASU students use the library. Some library users are techies. Therefore:",                    o: ["All are techies", "Some might be techies", "None are techies", "Techies avoid library"], c: 1, tag: "SYSTEM LOGIC" },
+                { q: "Scaling: Your app crashes at 5k students. What handles 'spiky' traffic best?",                            o: ["Vertical Scaling", "Horizontal Scaling", "Deleting logs", "User limits"],                c: 1, tag: "SYSTEM LOGIC" },
+                { q: "Security: Minimum requirement for storing passwords?",                                                    o: ["Plain Text", "Base64", "Salted Hashing", "Excel"],                                      c: 2, tag: "SYSTEM LOGIC" },
+                { q: "Integrity: Phone dies during payment. How to ensure money isn't lost?",                                   o: ["Try-catch", "ACID Transactions", "Try again prompt", "Global vars"],                    c: 1, tag: "SYSTEM LOGIC" },
+                { q: "Frontend: Heavy site takes 20s on 3G. First fix?",                                                       o: ["Font Change", "Video BG", "Lazy Loading/WebP", "No CSS"],                               c: 2, tag: "SYSTEM LOGIC" },
+                { q: "Git: Two devs edit app.js. Build fails. Procedure?",                                                     o: ["Delete repo", "Pull & Resolve Conflict", "Lead dev only", "Copy-paste"],                c: 1, tag: "SYSTEM LOGIC" },
+                { q: "Auth: Rural user with no email or smartphone. Best secure auth?",                                         o: ["FaceID", "Google Auth", "Biometric (Tablet)", "OAuth"],                                 c: 2, tag: "SYSTEM LOGIC" }
             ],
             sectionB: [
-                { q: "Onboarding: App has 1k downloads but 10 users actually book. Cause?", o: ["Logo", "Friction/Steps", "File Size", "Tech stack"], c: 1, tag: "PRODUCT DESIGN" },
-                { q: "MVP: Building 'Campus Food Delivery'. What is the MVP?", o: ["AI Calories", "Crypto Pay", "3 Vendors + WhatsApp", "3D Maps"], c: 2, tag: "PRODUCT DESIGN" },
-                { q: "Research: Building for market women. Best data gathering?", o: ["Google Forms", "Observing Market", "US Papers", "Ask Students"], c: 1, tag: "PRODUCT DESIGN" },
-                { q: "UX: Why use high-contrast buttons for Lagos apps?", o: ["Direct Sunlight use", "Apple style", "Dark mode trend", "Battery saving"], c: 0, tag: "PRODUCT DESIGN" },
-                { q: "Strategy: Why is 'Mobile-First' better for C4C?", o: ["Laptops are fast", "Users rely on mobile", "No JS support", "Easier to design"], c: 1, tag: "PRODUCT DESIGN" }
+                { q: "Onboarding: App has 1k downloads but 10 users actually book. Cause?",                o: ["Logo", "Friction/Steps", "File Size", "Tech stack"],               c: 1, tag: "PRODUCT DESIGN" },
+                { q: "MVP: Building 'Campus Food Delivery'. What is the MVP?",                             o: ["AI Calories", "Crypto Pay", "3 Vendors + WhatsApp", "3D Maps"],    c: 2, tag: "PRODUCT DESIGN" },
+                { q: "Research: Building for market women. Best data gathering?",                          o: ["Google Forms", "Observing Market", "US Papers", "Ask Students"],   c: 1, tag: "PRODUCT DESIGN" },
+                { q: "UX: Why use high-contrast buttons for Lagos apps?",                                  o: ["Direct Sunlight use", "Apple style", "Dark mode trend", "Battery saving"], c: 0, tag: "PRODUCT DESIGN" },
+                { q: "Strategy: Why is 'Mobile-First' better for C4C?",                                   o: ["Laptops are fast", "Users rely on mobile", "No JS support", "Easier to design"], c: 1, tag: "PRODUCT DESIGN" }
             ],
             sectionC: [
-                { id: 'sc_health', q: "A patient's data is leaked. What is your immediate technical response?", tag: "SCENARIO" },
-                { id: 'sc_edu', q: "Students prefer manual registration over the new portal. Why?", tag: "SCENARIO" },
-                { id: 'sc_fin', q: "Prevent double-spending on a network with 2G speeds.", tag: "SCENARIO" },
-                { id: 'sc_log', q: "Track a shuttle bus location with zero budget for hardware.", tag: "SCENARIO" },
-                { id: 'sc_com', q: "WhatsApp Bot vs. Mobile App for local market vendors.", tag: "SCENARIO" },
-                { id: 'sc_zero', q: "Building updates for users with 'Zero Data' balance.", tag: "SCENARIO" },
-                { id: 'sc_valid', q: "Proving a problem exists before writing a single line of code.", tag: "SCENARIO" },
-                { id: 'sc_open', q: "Choosing 'Built-from-scratch' vs. 'Open-source' for LASU infrastructure.", tag: "SCENARIO" },
-                { id: 'sc_scale', q: "Biggest technical hurdle moving from LASU Ojo to Epe campus.", tag: "SCENARIO" },
-                { id: 'sc_nontech', q: "One non-tech way to improve a tech solution on campus.", tag: "SCENARIO" }
+                { id: 'sc_health', q: "A patient's data is leaked. What is your immediate technical response?",          tag: "SCENARIO" },
+                { id: 'sc_edu',    q: "Students prefer manual registration over the new portal. Why?",                  tag: "SCENARIO" },
+                { id: 'sc_fin',    q: "Prevent double-spending on a network with 2G speeds.",                           tag: "SCENARIO" },
+                { id: 'sc_log',    q: "Track a shuttle bus location with zero budget for hardware.",                    tag: "SCENARIO" },
+                { id: 'sc_com',    q: "WhatsApp Bot vs. Mobile App for local market vendors.",                          tag: "SCENARIO" },
+                { id: 'sc_zero',   q: "Building updates for users with 'Zero Data' balance.",                           tag: "SCENARIO" },
+                { id: 'sc_valid',  q: "Proving a problem exists before writing a single line of code.",                 tag: "SCENARIO" },
+                { id: 'sc_open',   q: "Choosing 'Built-from-scratch' vs. 'Open-source' for LASU infrastructure.",      tag: "SCENARIO" },
+                { id: 'sc_scale',  q: "Biggest technical hurdle moving from LASU Ojo to Epe campus.",                  tag: "SCENARIO" },
+                { id: 'sc_nontech',q: "One non-tech way to improve a tech solution on campus.",                         tag: "SCENARIO" }
             ]
         };
 
-        // STATE
-        let teamName = "";
+        // ─── STATE ───────────────────────────────────────────────────────────────────
+        let teamName    = "";
         let currentStep = 0;
-        let answers = { sectionA: [], sectionB: [], sectionC: {} };
+        let answers     = { sectionA: [], sectionB: [], sectionC: {} };
         let claimedTasks = [];
         let assignedTask = null;
 
-        // UI HELPERS
+        // ─── UI HELPERS ──────────────────────────────────────────────────────────────
         window.showView = (id) => {
             document.querySelectorAll('section').forEach(s => s.classList.add('hidden-view'));
             const target = document.getElementById(id);
@@ -381,46 +403,54 @@
             window.scrollTo(0, 0);
         };
 
-        // REGISTRATION
+        // ─── REGISTRATION ────────────────────────────────────────────────────────────
         window.registerTeam = async () => {
-            const input = document.getElementById('team-input').value.trim();
+            if (!db) return alert("Database not connected. Check console.");
+            const input = document.getElementById('team-input').value.trim().toUpperCase();
             if (!input) return alert("Please enter a Team Name.");
-            
+
+            const btn = document.getElementById('start-btn');
+            btn.disabled = true;
+            btn.innerHTML = `<div class="loader mx-auto"></div>`;
+
             teamName = input;
             document.getElementById('header-team-name').innerText = teamName;
             document.getElementById('main-header').classList.remove('hidden-view');
-            
+
             try {
-                // Check if team already exists or claimed a task
-                const teamDoc = await getDoc(doc(db, 'artifacts', appId, 'public', 'data', 'teams', teamName));
+                const teamDoc = await getDoc(doc(db, DB_ROOT, 'data', 'teams', teamName));
                 if (teamDoc.exists()) {
                     const data = teamDoc.data();
                     if (data.claimedTask) {
                         alert("This team already claimed a task. Viewing leaderboard.");
-                        showView('leaderboard-view');
+                        window.showView('leaderboard-view');
                         return;
                     }
                 }
-                showView('test-view');
+                window.showView('test-view');
                 renderQuestion();
                 document.getElementById('progress-container').classList.remove('hidden');
             } catch (e) {
                 console.error("Registration error:", e);
                 alert("Communication error with EMPEROR Core. Try again.");
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = `INITIALIZE ASSESSMENT <i class="fas fa-chevron-right"></i>`;
             }
         };
 
-        // TEST LOGIC
+        // ─── TEST LOGIC ──────────────────────────────────────────────────────────────
         function renderQuestion() {
             const container = document.getElementById('options-container');
-            const input = document.getElementById('scenario-input');
-            const tag = document.getElementById('question-tag');
-            const qText = document.getElementById('question-text');
-            const qNum = document.getElementById('question-number');
-            
+            const input     = document.getElementById('scenario-input');
+            const tag       = document.getElementById('question-tag');
+            const qText     = document.getElementById('question-text');
+            const qNum      = document.getElementById('question-number');
+            const nextBtn   = document.getElementById('next-btn');
+
             container.innerHTML = "";
             input.classList.add('hidden');
-            
+
             let q;
             if (currentStep < 10) {
                 q = QUESTIONS.sectionA[currentStep];
@@ -429,20 +459,32 @@
             } else {
                 q = QUESTIONS.sectionC[currentStep - 15];
                 input.classList.remove('hidden');
+                // FIX: Restore saved Section C answer when navigating back
                 input.value = answers.sectionC[q.id] || "";
             }
 
-            tag.innerText = q.tag;
+            tag.innerText  = q.tag;
             qText.innerText = q.q;
             qNum.innerText = `QUESTION ${currentStep + 1} / 25`;
-            
+            nextBtn.innerHTML = currentStep === 24
+                ? `SUBMIT & VIEW RESULTS <i class="fas fa-check"></i>`
+                : `NEXT <i class="fas fa-chevron-right"></i>`;
+
             if (q.o) {
                 q.o.forEach((opt, i) => {
                     const btn = document.createElement('button');
-                    const isSelected = (currentStep < 10 ? answers.sectionA[currentStep] : answers.sectionB[currentStep - 10]) === i;
-                    btn.className = `w-full text-left p-4 rounded-xl border border-white/5 transition-all glass ${isSelected ? 'border-emerald-500 bg-emerald-500/10' : 'hover:bg-white/5'}`;
-                    btn.innerHTML = `<span class="inline-block w-6 h-6 rounded-full border border-white/10 mr-3 text-center text-xs leading-5">${String.fromCharCode(65+i)}</span> ${opt}`;
+                    const sectionIdx = currentStep < 10 ? currentStep : currentStep - 10;
+                    const savedAnswer = currentStep < 10 ? answers.sectionA[currentStep] : answers.sectionB[currentStep - 10];
+                    const isSelected  = savedAnswer === i;
+
+                    btn.className = `w-full text-left p-4 rounded-xl border transition-all glass ${isSelected ? 'border-emerald-500 bg-emerald-500/10 text-white' : 'border-white/5 hover:bg-white/5'}`;
+                    btn.innerHTML = `<span class="inline-block w-6 h-6 rounded-full border border-white/10 mr-3 text-center text-xs leading-5">${String.fromCharCode(65 + i)}</span> ${opt}`;
                     btn.onclick = () => {
+                        // FIX: Save Section C text before re-rendering (if currently on one)
+                        if (currentStep >= 15) {
+                            const cq = QUESTIONS.sectionC[currentStep - 15];
+                            answers.sectionC[cq.id] = document.getElementById('scenario-input').value;
+                        }
                         if (currentStep < 10) answers.sectionA[currentStep] = i;
                         else answers.sectionB[currentStep - 10] = i;
                         renderQuestion();
@@ -452,11 +494,12 @@
             }
 
             const pct = ((currentStep + 1) / 25) * 100;
-            const pb = document.getElementById('progress-bar');
+            const pb  = document.getElementById('progress-bar');
             if (pb) pb.style.width = `${pct}%`;
         }
 
         window.nextQuestion = () => {
+            // FIX: Always save Section C answer before moving (even clicking NEXT)
             if (currentStep >= 15) {
                 const q = QUESTIONS.sectionC[currentStep - 15];
                 answers.sectionC[q.id] = document.getElementById('scenario-input').value;
@@ -470,40 +513,65 @@
         };
 
         window.prevQuestion = () => {
+            // FIX: Save Section C answer before going back (was previously lost)
+            if (currentStep >= 15) {
+                const q = QUESTIONS.sectionC[currentStep - 15];
+                answers.sectionC[q.id] = document.getElementById('scenario-input').value;
+            }
             if (currentStep > 0) {
                 currentStep--;
                 renderQuestion();
             }
         };
 
-        // RESULTS & ALLOCATION
+        // ─── RESULTS & ALLOCATION ────────────────────────────────────────────────────
         async function calculateResults() {
-            showView('results-view');
+            window.showView('results-view');
+
             const scoreA = answers.sectionA.filter((a, i) => a === QUESTIONS.sectionA[i].c).length;
             const scoreB = answers.sectionB.filter((a, i) => a === QUESTIONS.sectionB[i].c).length;
-            
-            const pctA = (scoreA / 10) * 100;
-            const pctB = (scoreB / 5) * 100;
-            
+
+            const pctA = Math.round((scoreA / 10) * 100);
+            const pctB = Math.round((scoreB / 5) * 100);
+
             document.getElementById('res-scoreA').innerText = `${pctA}%`;
             document.getElementById('res-scoreB').innerText = `${pctB}%`;
-            document.getElementById('bar-scoreA').style.width = `${pctA}%`;
-            document.getElementById('bar-scoreB').style.width = `${pctB}%`;
+            // Animate bars after a brief delay so the CSS transition fires
+            setTimeout(() => {
+                document.getElementById('bar-scoreA').style.width = `${pctA}%`;
+                document.getElementById('bar-scoreB').style.width = `${pctB}%`;
+            }, 100);
 
-            let arch = "Generalist Explorer";
-            let prefCategory = "Social";
-            if (pctA >= 80) { arch = "Systems Architect"; prefCategory = (Math.random() > 0.5) ? "Health" : "FinTech"; }
-            else if (pctB >= 80) { arch = "Product Visionary"; prefCategory = (Math.random() > 0.5) ? "Ed-Tech" : "Logistics"; }
-            
+            // FIX: Deterministic archetype — seed from team name so same team always gets same type
+            let arch, prefCategories;
+            if (pctA >= 70 && pctB >= 70) {
+                arch = "Full-Stack Visionary"; prefCategories = ["FinTech", "Health"];
+            } else if (pctA >= 70) {
+                arch = "Systems Architect"; prefCategories = ["Health", "FinTech"];
+            } else if (pctB >= 70) {
+                arch = "Product Visionary"; prefCategories = ["Ed-Tech", "Logistics"];
+            } else {
+                arch = "Generalist Explorer"; prefCategories = ["Social", "Ed-Tech"];
+            }
+
             document.getElementById('res-archetype').innerText = arch;
-            
-            // Find available task in category
-            assignedTask = PROBLEM_BANK.find(t => t.category === prefCategory && !claimedTasks.includes(t.id)) 
-                           || PROBLEM_BANK.find(t => !claimedTasks.includes(t.id));
 
-            const recCard = document.getElementById('recommended-card');
+            // FIX: Deterministic category pick seeded from team name (no Math.random)
+            const seed = teamName.split('').reduce((acc, c) => acc + c.charCodeAt(0), 0);
+            const prefCategory = prefCategories[seed % prefCategories.length];
+
+            // Find available task — prefer matched category, fall back to any unclaimed
+            assignedTask = PROBLEM_BANK.find(t => t.category === prefCategory && !claimedTasks.includes(t.id))
+                        || PROBLEM_BANK.find(t => !claimedTasks.includes(t.id));
+
+            const recCard  = document.getElementById('recommended-card');
+            const claimBtn = document.getElementById('claim-btn');
+
             if (!assignedTask) {
-                recCard.innerHTML = `<p class="text-red-400 font-bold">ALL TASKS CLAIMED. System overloaded.</p>`;
+                recCard.innerHTML = `<p class="text-red-400 font-bold text-center">ALL TASKS CLAIMED. Contact the EMPEROR team.</p>`;
+                claimBtn.disabled = true;
+                claimBtn.className = "w-full py-4 bg-slate-700 text-slate-400 font-black rounded-xl uppercase tracking-widest cursor-not-allowed";
+                claimBtn.innerText = "NO TASKS AVAILABLE";
             } else {
                 recCard.innerHTML = `
                     <div class="flex justify-between items-center mb-4">
@@ -517,104 +585,118 @@
                         <p class="text-sm font-bold text-slate-300">${assignedTask.constraint}</p>
                     </div>
                 `;
+                // FIX: Enable claim button now that task is loaded
+                claimBtn.disabled = false;
+                claimBtn.className = "w-full py-4 bg-emerald-500 text-slate-950 font-black rounded-xl hover:bg-emerald-400 transition-all uppercase tracking-widest cursor-pointer";
+                claimBtn.innerText = "CLAIM THIS PROBLEM FOR THE TEAM";
             }
 
-            // AI Analysis
-            const scenarioContext = Object.values(answers.sectionC).join(" | ");
-            const prompt = `Assess team ${teamName} as EMPEROR. Architect Profile: ${arch}. Responses: ${scenarioContext}. Max 100 words.`;
-            const review = await callGemini(prompt, "You are EMPEROR, elite judge for LASU C4C.");
-            document.getElementById('ai-review').innerText = review;
-            playTTS(`Assessment Complete for team ${teamName}. You are a ${arch}. Claim your task now.`);
+            // AI Analysis — run in parallel, don't block UI
+            const scenarioContext = Object.values(answers.sectionC).filter(Boolean).join(" | ") || "No scenario responses provided.";
+            const prompt = `You are EMPEROR, elite hackathon judge for LASU C4C. Assess team "${teamName}". Archetype: ${arch}. Logic: ${pctA}%. UX: ${pctB}%. Their scenario responses: ${scenarioContext}. Give a sharp, personalized assessment in max 100 words. Be direct and specific to LASU context.`;
+
+            callGemini(prompt, "You are EMPEROR, elite judge for LASU Code for Community Hackathon. Be sharp, encouraging, and specific.").then(review => {
+                document.getElementById('ai-review').innerText = review;
+            });
+
+            playTTS(`Assessment complete for team ${teamName}. You are a ${arch}. Claim your task now.`);
         }
 
-        // CLAIM TASK (Persistence)
+        // ─── CLAIM TASK ──────────────────────────────────────────────────────────────
         window.claimTask = async () => {
-            if (!assignedTask) return;
+            if (!assignedTask || !db) return;
             const claimBtn = document.getElementById('claim-btn');
             claimBtn.disabled = true;
             claimBtn.innerHTML = `<div class="loader mx-auto"></div>`;
 
             try {
-                // Double check if taken
-                const snapshot = await getDoc(doc(db, 'artifacts', appId, 'public', 'data', 'claimed', assignedTask.id));
+                // Double-check if task was grabbed by another team while this one was assessing
+                const snapshot = await getDoc(doc(db, DB_ROOT, 'data', 'claimed', assignedTask.id));
                 if (snapshot.exists()) {
-                    alert("Someone just claimed this! Recalculating...");
-                    calculateResults();
+                    alert("Someone just claimed this task! Recalculating your allocation...");
+                    await calculateResults();
                     return;
                 }
 
-                // Persist claim
                 const timestamp = Date.now();
-                await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'claimed', assignedTask.id), { team: teamName, time: timestamp });
-                await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'teams', teamName), {
-                    name: teamName,
-                    archetype: document.getElementById('res-archetype').innerText,
-                    scores: { logic: document.getElementById('res-scoreA').innerText, ux: document.getElementById('res-scoreB').innerText },
+                await setDoc(doc(db, DB_ROOT, 'data', 'claimed', assignedTask.id), {
+                    team: teamName,
+                    time: timestamp
+                });
+                await setDoc(doc(db, DB_ROOT, 'data', 'teams', teamName), {
+                    name:        teamName,
+                    archetype:   document.getElementById('res-archetype').innerText,
+                    scores: {
+                        logic: document.getElementById('res-scoreA').innerText,
+                        ux:    document.getElementById('res-scoreB').innerText
+                    },
                     claimedTask: assignedTask.id,
-                    timestamp: timestamp
+                    taskTitle:   assignedTask.title,
+                    timestamp:   timestamp
                 });
 
-                showView('leaderboard-view');
+                window.showView('leaderboard-view');
             } catch (e) {
-                alert("Error claiming task. Check connection.");
-                console.error(e);
-            } finally {
+                alert("Error claiming task. Check your connection and try again.");
+                console.error("Claim error:", e);
                 claimBtn.disabled = false;
                 claimBtn.innerText = "CLAIM THIS PROBLEM FOR THE TEAM";
             }
         };
 
-        // LEADERBOARD SYNC
+        // ─── LEADERBOARD ─────────────────────────────────────────────────────────────
         window.backFromLeaderboard = () => {
-            if (teamName) showView('results-view');
-            else showView('welcome-view');
+            if (teamName) window.showView('results-view');
+            else window.showView('welcome-view');
         };
 
-        // Fetch Claimed Tasks and Leaderboard
-        onSnapshot(collection(db, 'artifacts', appId, 'public', 'data', 'claimed'), (snap) => {
-            claimedTasks = snap.docs.map(doc => doc.id);
-        }, (err) => console.log("Claim listener error"));
+        // Real-time listener: claimed tasks
+        if (db) {
+            onSnapshot(collection(db, DB_ROOT, 'data', 'claimed'), (snap) => {
+                claimedTasks = snap.docs.map(d => d.id);
+            }, (err) => console.warn("Claim listener error:", err));
 
-        onSnapshot(collection(db, 'artifacts', appId, 'public', 'data', 'teams'), (snap) => {
-            const body = document.getElementById('leaderboard-body');
-            if (!body) return;
-            body.innerHTML = "";
-            const teams = snap.docs.map(d => d.data());
-            // Memory sort
-            teams.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
-            
-            teams.forEach(t => {
-                const row = document.createElement('tr');
-                row.className = "border-b border-white/5 hover:bg-white/5 transition-colors";
-                row.innerHTML = `
-                    <td class="p-6 font-black uppercase text-emerald-400">${t.name}</td>
-                    <td class="p-6 text-sm italic">${t.archetype}</td>
-                    <td class="p-6 text-xs text-slate-500">${t.scores?.logic || '0%'} / ${t.scores?.ux || '0%'}</td>
-                    <td class="p-6 text-xs font-bold text-slate-300 tracking-widest">${t.claimedTask || 'Unclaimed'}</td>
-                `;
-                body.appendChild(row);
-            });
-        }, (err) => console.log("Leaderboard listener error"));
+            // Real-time listener: leaderboard
+            onSnapshot(collection(db, DB_ROOT, 'data', 'teams'), (snap) => {
+                const body = document.getElementById('leaderboard-body');
+                if (!body) return;
+                body.innerHTML = "";
 
-        // INIT AUTH
-        async function initAuth() {
-            try {
-                if (initialToken) {
-                    await signInWithCustomToken(auth, initialToken);
-                } else {
-                    await signInAnonymously(auth);
+                const teams = snap.docs.map(d => d.data()).sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0));
+
+                if (teams.length === 0) {
+                    body.innerHTML = `<tr><td colspan="4" class="p-8 text-center text-slate-600 uppercase tracking-widest font-bold text-xs">No teams have claimed yet.</td></tr>`;
+                    return;
                 }
+
+                teams.forEach((t, idx) => {
+                    const row = document.createElement('tr');
+                    row.className = "border-b border-white/5 hover:bg-white/5 transition-colors";
+                    row.innerHTML = `
+                        <td class="p-6 font-black uppercase text-emerald-400">#${idx + 1} ${t.name}</td>
+                        <td class="p-6 text-sm italic">${t.archetype || '—'}</td>
+                        <td class="p-6 text-xs text-slate-500">${t.scores?.logic || '0%'} / ${t.scores?.ux || '0%'}</td>
+                        <td class="p-6 text-xs font-bold text-slate-300 tracking-widest">${t.claimedTask || 'Unclaimed'} ${t.taskTitle ? `<span class="text-slate-500">· ${t.taskTitle}</span>` : ''}</td>
+                    `;
+                    body.appendChild(row);
+                });
+            }, (err) => console.warn("Leaderboard listener error:", err));
+        }
+
+        // ─── AUTH INIT ───────────────────────────────────────────────────────────────
+        async function initAuth() {
+            if (!auth) return;
+            try {
+                await signInAnonymously(auth);
             } catch (e) {
                 console.error("Auth initialization failed:", e);
+                // Non-fatal — user can still attempt to proceed
             }
         }
         initAuth();
 
-        // GEMINI API UTILS (Attached to window for global access)
-        window.callGemini = callGemini;
-        window.playTTS = playTTS;
-        window.nextQuestion = nextQuestion;
-        window.prevQuestion = prevQuestion;
+        // All functions are already assigned to window.X when defined above.
+        // No extra exports needed.
 
     </script>
 </body>
